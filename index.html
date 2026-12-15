@@ -348,6 +348,7 @@ body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;fon
     <div class="pocard paid"><div class="pol">Paid out</div><div class="pov" id="po-paid">€0</div><div class="poc" id="po-paid-n">0 people</div></div>
     <div class="pocard unpaid"><div class="pol">To be paid</div><div class="pov" id="po-unpaid">€0</div><div class="poc" id="po-unpaid-n">0 people</div></div>
   </div>
+  <div id="gapbox" style="display:none;margin:0 0 12px;padding:12px 14px;border:1px solid var(--red);border-radius:var(--rs);background:var(--bg2);font-size:13px;line-height:1.5"></div>
   <div class="card">
     <div class="sec">Per person</div>
     <div id="unpaid-warn" style="display:none;margin:0 0 10px;padding:9px 12px;border:1px solid var(--accent2);border-radius:8px;font-size:13px;color:var(--text)"></div>
@@ -1319,7 +1320,7 @@ function renderTotals() {
     return {id:s.id,name:s.name,role:s.role,cash:t.cash,card:t.card,total:t.total,rds:t.rds,owed:r2(t.total-ps),paidN:(S.payouts||[]).filter(function(x){return sid(x.pid)===sid(s.id);}).length,out:!s.clockedIn};
   });
   var open=allRows.filter(function(r){return r.paidN===0 || !isNoise(r.owed) || !r.out;}).sort(function(a,b){return b.owed-a.owed;});
-  if(!S.shift.length||!S.rounds.length){body.innerHTML='';empty.style.display='';tbl.style.display='none';el('payout').classList.remove('on');el('paidcard').style.display='none';return;}
+  if(!S.shift.length||!S.rounds.length){var g0=el('gapbox');if(g0)g0.style.display='none';body.innerHTML='';empty.style.display='';tbl.style.display='none';el('payout').classList.remove('on');el('paidcard').style.display='none';return;}
   if(!open.length){body.innerHTML='';tbl.style.display='none';empty.style.display='';empty.textContent='Everyone is paid out.';}
   else{empty.style.display='none';tbl.style.display='';}
   body.innerHTML=open.map(function(r){
@@ -1358,6 +1359,22 @@ function renderTotals() {
   var un=allRows.filter(function(r){return r.owed>0.004&&!(r.paidN>0&&isNoise(r.owed));}).length;
   el('po-paid').textContent=fmt(paid); el('po-paid-n').textContent=pn+' person'+(pn!==1?'s':'');
   el('po-unpaid').textContent=fmt(unpaid); el('po-unpaid-n').textContent=un+' person'+(un!==1?'s':'');
+  // Cash check: cash that should still be there vs what people are still owed
+  (function(){
+    var gb=el('gapbox'); if(!gb)return;
+    var tips=S.rounds.reduce(function(a,r){return a+(r.amount||0);},0);
+    var left=r2(tips-paid), gap=r2(unpaid-left);
+    if(gap<COIN-0.0001){gb.style.display='none';return;}
+    var over=allRows.filter(function(r){return r.owed<=-COIN+0.0001;}).map(function(r){return r.name.split(' ')[0]+' '+fmt(-r.owed);});
+    var lbl='font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text3)';
+    var val='font-family:\'DM Mono\',monospace;font-size:20px;font-weight:600';
+    gb.innerHTML='<div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:6px">'
+      +'<div><div style="'+lbl+'">Cash that should be left</div><div style="'+val+'">'+fmt(left)+'</div></div>'
+      +'<div><div style="'+lbl+'">Still owed to people</div><div style="'+val+'">'+fmt(unpaid)+'</div></div></div>'
+      +'<div style="color:var(--red);font-weight:600">\u26A0 '+fmt(gap)+' short</div>'
+      +'<div style="color:var(--text2)">'+(over.length?'Overpaid people who left: '+over.join(', ')+'. If they come back, it is taken off their next tips.':'Caused by earlier overpayments that were set to Settled.')+'</div>';
+    gb.style.display='';
+  })();
   // Paid-out lines
   var pc=el('paidcard');
   if(!pays.length){pc.style.display='none';return;}
